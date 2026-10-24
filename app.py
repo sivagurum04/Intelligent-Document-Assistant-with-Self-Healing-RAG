@@ -13,26 +13,15 @@ from src.rag_pipeline import RAGPipeline
 from src.self_healing import SelfHealing
 
 
-# ---------------------------------------------------------
-# Load environment variables
-# ---------------------------------------------------------
 
 load_dotenv()
 
-
-# ---------------------------------------------------------
-# Flask app
-# ---------------------------------------------------------
 
 app = Flask(__name__)
 
 # Maximum upload size: 50 MB
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 
-
-# ---------------------------------------------------------
-# Runtime upload directory
-# ---------------------------------------------------------
 
 UPLOAD_FOLDER = os.path.join(
     tempfile.gettempdir(),
@@ -42,19 +31,12 @@ UPLOAD_FOLDER = os.path.join(
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
-# ---------------------------------------------------------
-# Runtime RAG state
-# ---------------------------------------------------------
 
 _chain = None
 _kb_error = None
 _chunk_count = 0
 _current_pdf_name = None
 
-
-# ---------------------------------------------------------
-# Allowed file types
-# ---------------------------------------------------------
 
 ALLOWED_EXTENSIONS = {"pdf"}
 
@@ -68,11 +50,6 @@ def allowed_file(filename):
         and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
     )
 
-
-# ---------------------------------------------------------
-# Initialize RAG
-# ---------------------------------------------------------
-
 def initialize_rag(pdf_path):
     """
     Loads the uploaded PDF, splits the text, creates the vector store,
@@ -81,9 +58,6 @@ def initialize_rag(pdf_path):
 
     global _chunk_count
 
-    # -----------------------------------------------------
-    # 1. Load PDF
-    # -----------------------------------------------------
 
     loader = PDFLoader(pdf_path)
     text = loader.extract_text()
@@ -91,11 +65,7 @@ def initialize_rag(pdf_path):
     if not text or not text.strip():
         raise ValueError(
             "No text could be extracted from the uploaded PDF."
-        )
 
-    # -----------------------------------------------------
-    # 2. Split text
-    # -----------------------------------------------------
 
     splitter = TextSplitter(
         chunk_size=500,
@@ -111,23 +81,10 @@ def initialize_rag(pdf_path):
 
     _chunk_count = len(chunks)
 
-    # -----------------------------------------------------
-    # 3. Create vector store
-    # -----------------------------------------------------
 
     vector_store = VectorStore()
 
-    db = vector_store.create_vector_store(chunks)
 
-    # -----------------------------------------------------
-    # 4. Create retriever
-    # -----------------------------------------------------
-
-    retriever = vector_store.get_retriever(db)
-
-    # -----------------------------------------------------
-    # 5. Create RAG pipeline
-    # -----------------------------------------------------
 
     rag_pipeline = RAGPipeline()
 
@@ -135,10 +92,6 @@ def initialize_rag(pdf_path):
 
     return chain
 
-
-# ---------------------------------------------------------
-# Build / rebuild knowledge base
-# ---------------------------------------------------------
 
 def load_pdf_into_rag(pdf_path, pdf_name):
     """
@@ -169,10 +122,6 @@ def load_pdf_into_rag(pdf_path, pdf_name):
 
         return False, str(e)
 
-
-# ---------------------------------------------------------
-# HTML / CSS / JavaScript
-# ---------------------------------------------------------
 
 PAGE_TEMPLATE = """
 <!doctype html>
@@ -1869,11 +1818,6 @@ body {
 </html>
 """
 
-
-# ---------------------------------------------------------
-# Home route
-# ---------------------------------------------------------
-
 @app.route("/")
 def index():
 
@@ -1896,22 +1840,8 @@ def index():
     )
 
 
-# ---------------------------------------------------------
-# Upload route
-# ---------------------------------------------------------
-
 @app.route("/upload", methods=["POST"])
-def upload_pdf():
-
-    global _chain
-    global _kb_error
-    global _chunk_count
-    global _current_pdf_name
-
-
-    # -----------------------------------------------------
-    # Check file
-    # -----------------------------------------------------
+def
 
     if "file" not in request.files:
 
@@ -1932,30 +1862,16 @@ def upload_pdf():
         }), 400
 
 
-    # -----------------------------------------------------
-    # Validate extension
-    # -----------------------------------------------------
-
     if not allowed_file(file.filename):
 
         return jsonify({
             "ok": False,
-            "message": "Only PDF files are allowed."
-        }), 400
 
-
-    # -----------------------------------------------------
-    # Secure filename
-    # -----------------------------------------------------
 
     filename = secure_filename(
         file.filename
     )
 
-
-    # -----------------------------------------------------
-    # Create runtime path
-    # -----------------------------------------------------
 
     pdf_path = os.path.join(
         UPLOAD_FOLDER,
@@ -1966,16 +1882,8 @@ def upload_pdf():
     try:
 
 
-        # -------------------------------------------------
-        # Save uploaded PDF
-        # -------------------------------------------------
-
         file.save(pdf_path)
 
-
-        # -------------------------------------------------
-        # Build RAG knowledge base
-        # -------------------------------------------------
 
         success, error = load_pdf_into_rag(
             pdf_path,
@@ -1991,11 +1899,6 @@ def upload_pdf():
                 "message":
                     f"Failed to process PDF: {error}"
             }), 500
-
-
-        # -------------------------------------------------
-        # Successful upload
-        # -------------------------------------------------
 
         return jsonify({
 
@@ -2035,10 +1938,6 @@ def upload_pdf():
         }), 500
 
 
-# ---------------------------------------------------------
-# Ask route
-# ---------------------------------------------------------
-
 @app.route("/ask", methods=["POST"])
 def ask():
 
@@ -2048,10 +1947,6 @@ def ask():
 
     question =(data.get("question") or "").strip()
 
-
-    # -----------------------------------------------------
-    # Validate question
-    # -----------------------------------------------------
 
     if not question:
 
@@ -2066,10 +1961,6 @@ def ask():
         }), 400
 
 
-    # -----------------------------------------------------
-    # Check knowledge base
-    # -----------------------------------------------------
-
     if _chain is None:
 
 
@@ -2083,38 +1974,13 @@ def ask():
         }), 400
 
 
-    try:
-
-
-        # -------------------------------------------------
-        # Invoke RAG chain
-        # -------------------------------------------------
-
         result =_chain.invoke({
                 "input": question
             })
 
-
-        # -------------------------------------------------
-        # Get generated answer
-        # -------------------------------------------------
-
         answer =result.get("answer", "")
 
-
-        # -------------------------------------------------
-        # Self-healing validation
-        # -------------------------------------------------
-
         healer =SelfHealing()
-
-
-        validated =healer.validate(answer)
-
-
-        # -------------------------------------------------
-        # Determine status
-        # -------------------------------------------------
 
         validated_text =str(validated).strip()
 
@@ -2126,9 +1992,6 @@ def ask():
         )
 
 
-        # -------------------------------------------------
-        # Return answer
-        # -------------------------------------------------
 
         return jsonify({
 
@@ -2156,9 +2019,6 @@ def ask():
         }), 500
 
 
-# ---------------------------------------------------------
-# Run Flask application
-# ---------------------------------------------------------
 
 if __name__ == "__main__":
 
